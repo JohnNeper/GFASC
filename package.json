@@ -1,7 +1,7 @@
 {
   "name": "backend-gfass",
   "version": "1.0.0",
-  "description": "GFASS Core Backend - Module Recouvrement de Créances et Dépistage Bancaire",
+  "description": "GFASS Core Backend - Module Recouvrement de Cr\u00e9ances et D\u00e9pistage Bancaire",
   "main": "dist/server.js",
   "type": "module",
   "scripts": {
@@ -55,5 +55,9 @@
     "prisma": "^6.4.1",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3"
+  },
+  "resolutions": {
+    "@types/express": "4.17.21",
+    "@types/express-serve-static-core": "^4.19.9"
   }
 }
