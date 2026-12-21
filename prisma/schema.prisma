@@ -1,0 +1,553 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  CANDIDATE
+  BANK_AGENT
+  GFASC_OFFICER
+  GFASC_ADMIN
+  INVESTIGATOR
+  PUBLIC_AUTHORITY
+}
+
+enum RecoveryStatus {
+  TRANSMITTED
+  AR_ISSUED
+  FEE_PENDING
+  INVESTIGATION_IN_PROGRESS
+  DEBTOR_LOCATED
+  AMIABLE_NEGOTIATION
+  PAYMENT_PLAN_ACTIVE
+  LEGAL_ACTION
+  RECOVERED_FULL
+  RECOVERED_PARTIAL
+  CLOSED_UNCOLLECTIBLE
+}
+
+enum DocumentType {
+  MANDATE
+  CREDIT_AGREEMENT
+  ACCOUNT_HISTORY
+  REMINDER_NOTICE
+  BALANCE_STATEMENT
+  OTHER
+}
+
+enum FeeStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+enum InvestigationStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  LOCATED
+  UNTRACEABLE
+  COMPLETED
+}
+
+enum BankStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REJECTED
+}
+
+model BankInstitution {
+  id                  String     @id @default(uuid())
+  code                String     @unique
+  name                String
+  initials            String?
+  bankCategory        String     @default("COMMERCIAL_BANK")
+  country             String
+  swiftCode           String?
+  licenseNumber       String?
+  regulatorAuthority  String?
+  hqAddress           String?
+  website             String?
+  currencies          String[]   @default(["CAD", "USD", "EUR", "XAF"])
+  accountTypes        String[]   @default(["Compte Courant", "Compte Épargne"])
+  representativeName  String?
+  representativeTitle String?
+  representativeEmail String?
+  representativePhone String?
+  agentMatricule      String?
+  kybReference        String?    @unique
+  kybHash             String?
+  licenseFileName     String?
+  licenseFileUrl      String?
+  licenseStorageKey   String?
+  licenseMimeType     String?
+  licenseFileSize     Int?
+  licenseChecksum     String?
+  status              BankStatus @default(PENDING)
+  reviewedByEmail     String?
+  reviewedAt          DateTime?
+  rejectionReason     String?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  users               User[]
+  cases               RecoveryCase[]
+  applications        CandidateApplication[]
+
+  @@map("bank_institutions")
+}
+
+model User {
+  id               String   @id @default(uuid())
+  email            String   @unique
+  password         String
+  fullName         String
+  role             UserRole
+  bankId           String?
+  bank             BankInstitution? @relation(fields: [bankId], references: [id])
+  authorityName    String?
+  authorityCountry String?
+  authorityBadge   String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  assignedCases    InvestigationCase[]
+  createdReceipts  AcknowledgmentReceipt[]
+  actions          RecoveryAction[]
+  candidateProfile CandidateProfile?
+  authorityProfile AuthorityProfile?
+  notifications    Notification[]
+
+  @@map("users")
+}
+
+enum AuthorityStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  REJECTED
+}
+
+enum AuthorityType {
+  CONSULATE
+  EMBASSY
+  IMMIGRATION_AGENCY
+  MINISTRY
+  BORDER_SECURITY
+  REGULATOR
+}
+
+enum ClearanceLevel {
+  LEVEL_1_AUTHENTICITY
+  LEVEL_2_CONSULAR_VISA
+  LEVEL_3_SOVEREIGN_AUDIT
+}
+
+model AuthorityProfile {
+  id                         String          @id @default(uuid())
+  userId                     String          @unique
+  user                       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institutionName            String
+  authorityType              AuthorityType   @default(CONSULATE)
+  country                    String
+  department                 String?
+  badgeNumber                String          @unique
+  officialDomain             String?
+  diplomaticNoteRef          String?
+  accreditationRef           String          @unique
+  status                     AuthorityStatus @default(PENDING)
+  clearanceLevel             ClearanceLevel  @default(LEVEL_2_CONSULAR_VISA)
+  accessKeyHash              String?
+  accessKeyHint              String?
+  canViewCandidateIdentity   Boolean         @default(true)
+  canViewFullPassport        Boolean         @default(false)
+  canViewCertifiedBalanceCad Boolean         @default(true)
+  canViewLocalBalance        Boolean         @default(false)
+  canViewAccountNumber       Boolean         @default(false)
+  canViewSponsorDetails      Boolean         @default(false)
+  canViewBclSummary          Boolean         @default(true)
+  canViewDocumentsList       Boolean         @default(true)
+  canDownloadDocuments       Boolean         @default(false)
+  allowDirectoryListing      Boolean         @default(false)
+  requireInspectionReason    Boolean         @default(true)
+  allowedCountries           String[]        @default(["*"])
+  reviewedByEmail            String?
+  reviewedAt                 DateTime?
+  rejectionReason            String?
+  lastInspectionAt           DateTime?
+  totalInspections           Int             @default(0)
+  createdAt                  DateTime        @default(now())
+  updatedAt                  DateTime        @updatedAt
+
+  @@map("authority_profiles")
+}
+
+model RecoveryCase {
+  id                  String          @id @default(uuid())
+  reference           String          @unique
+  bankId              String
+  bank                BankInstitution @relation(fields: [bankId], references: [id])
+  
+  // Informations Débiteur
+  debtorName          String
+  debtorNationalId    String
+  debtorAccountNumber String
+  debtorPhone         String?
+  debtorEmail         String?
+  lastKnownAddress    String
+  debtorCity          String?
+  debtorCountry       String?
+  
+  // Informations Financières
+  principalAmount     Decimal         @db.Decimal(14, 2)
+  interestAmount      Decimal         @db.Decimal(14, 2) @default(0.00)
+  totalDebtAmount     Decimal         @db.Decimal(14, 2)
+  recoveredAmount     Decimal         @db.Decimal(14, 2) @default(0.00)
+  currency            String          @default("XAF")
+  defaultDate         DateTime?
+  
+  status              RecoveryStatus  @default(TRANSMITTED)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  // Relations Recouvrement
+  attachments         RecoveryAttachment[]
+  investigation       InvestigationCase?
+  acknowledgment      AcknowledgmentReceipt?
+  actions             RecoveryAction[]
+  reports             RecoveryReport[]
+
+  @@map("recovery_cases")
+}
+
+model RecoveryAttachment {
+  id              String       @id @default(uuid())
+  caseId          String
+  case            RecoveryCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  type            DocumentType
+  fileName        String
+  fileSize        Int
+  mimeType        String
+  storageKey      String
+  fileUrl         String?
+  checksumSha256  String
+  isVerified      Boolean      @default(false)
+  uploadedAt      DateTime     @default(now())
+
+  @@map("recovery_attachments")
+}
+
+model InvestigationCase {
+  id                  String              @id @default(uuid())
+  caseId              String              @unique
+  case                RecoveryCase        @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  
+  // Frais de dépistage
+  feeAmount           Decimal             @db.Decimal(10, 2)
+  feeCurrency         String              @default("CAD")
+  feeStatus           FeeStatus           @default(PENDING)
+  feePaidAt           DateTime?
+  feeReceiptNumber    String?
+  
+  // Investigation
+  investigatorId      String?
+  investigator        User?               @relation(fields: [investigatorId], references: [id])
+  investigationStatus InvestigationStatus @default(NOT_STARTED)
+  
+  // Résultats de la localisation
+  locatedAddress      String?
+  locatedCity         String?
+  locatedCoordinates  String?
+  locatedPhone        String?
+  currentEmployer     String?
+  confidenceScore     Int?
+  reportNotes         String?
+  reportIssuedAt      DateTime?
+
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@map("investigation_cases")
+}
+
+model AcknowledgmentReceipt {
+  id              String       @id @default(uuid())
+  receiptNumber   String       @unique
+  caseId          String       @unique
+  case            RecoveryCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  issuedByUserId  String
+  issuedByUser    User         @relation(fields: [issuedByUserId], references: [id])
+  digitalSealHash String
+  issuedAt        DateTime     @default(now())
+  remarks         String?
+
+  @@map("acknowledgment_receipts")
+}
+
+model RecoveryAction {
+  id              String       @id @default(uuid())
+  caseId          String
+  case            RecoveryCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  actionType      String
+  description     String
+  amountCollected Decimal?     @db.Decimal(14, 2)
+  performedBy     String
+  userId          String?
+  user            User?        @relation(fields: [userId], references: [id])
+  actionDate      DateTime     @default(now())
+
+  @@map("recovery_actions")
+}
+
+model RecoveryReport {
+  id              String       @id @default(uuid())
+  reportNumber    String       @unique
+  caseId          String
+  case            RecoveryCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  reportPeriod    String
+  totalDue        Decimal      @db.Decimal(14, 2)
+  totalRecovered  Decimal      @db.Decimal(14, 2)
+  currentStage    String
+  executiveSummary String
+  generatedAt     DateTime     @default(now())
+
+  @@map("recovery_reports")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorEmail  String
+  action      String
+  entity      String
+  entityId    String
+  ipAddress   String?
+  metadata    Json?
+  timestamp   DateTime @default(now())
+
+  @@map("audit_logs")
+}
+
+// ==========================================
+// DOMAINE CANDIDAT (CANVERIFY - VÉRIFICATION FINANCIÈRE)
+// ==========================================
+
+enum ApplicationHolder {
+  SELF
+  SPONSOR
+}
+
+enum ApplicationStatus {
+  DRAFT
+  SUBMITTED
+  DOCUMENTS_VALIDATED
+  MANDATE_PENDING
+  MANDATE_SIGNED
+  PAYMENT_PENDING
+  PAYMENT_CONFIRMED
+  WAITING_BANK
+  BANK_VERIFIED
+  GFASC_REVIEW
+  COMPLETED
+  SUSPENDED
+  REJECTED
+}
+
+enum CandidateDocumentType {
+  PASSPORT_SCAN
+  BANK_STATEMENT_6M
+  BALANCE_CERTIFICATE
+  MANDATE_DOC
+  FACE_PHOTO
+  SPONSOR_PHOTO
+  PROOF_OF_FUNDS
+  OTHER
+}
+
+model CandidateProfile {
+  id                    String   @id @default(uuid())
+  userId                String   @unique
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reference             String   @unique
+  firstName             String
+  lastName              String
+  dateOfBirth           DateTime
+  nationality           String   @default("CM")
+  residenceCountry      String   @default("CM")
+  passportNumber        String?
+  phone                 String?
+  avatarUrl             String?
+  isEmailVerified       Boolean  @default(false)
+  verificationCode      String?
+  verificationExpiresAt DateTime?
+  currentStep           Int      @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  applications          CandidateApplication[]
+  documents             CandidateDocument[]
+
+  @@map("candidate_profiles")
+}
+
+model CandidateApplication {
+  id                      String            @id @default(uuid())
+  reference               String            @unique
+  candidateId             String
+  candidate               CandidateProfile  @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  
+  holder                  ApplicationHolder @default(SELF)
+  applicationType         String
+  school                  String
+  
+  // Instantané Données Candidat
+  applicantLastName       String
+  applicantFirstName      String
+  applicantDateOfBirth    DateTime
+  applicantPassportNumber String
+  applicantPhotoUrl       String?
+  
+  // Instantané Données Garant (si holder == SPONSOR)
+  sponsorLastName         String?
+  sponsorFirstName        String?
+  sponsorRelation         String?
+  sponsorEmail            String?
+  sponsorAddress          String?
+  sponsorPhotoUrl         String?
+  
+  // Institution Financière Garante
+  bankId                  String?
+  bank                    BankInstitution?  @relation(fields: [bankId], references: [id], onDelete: SetNull)
+  bankName                String
+  accountNumber           String
+  fundSource              String
+
+  // Étape 3 : Mandat Bancaire
+  mandateSigned           Boolean           @default(false)
+  mandateSignedAt         DateTime?
+  mandateSignature        String?
+  mandateHash             String?
+
+  // Étape 4 : Paiement des Frais
+  paymentStatus           String            @default("PENDING")
+  paymentMethod           String?
+  paymentAmount           Decimal           @default(350.00) @db.Decimal(10, 2)
+  paymentCurrency         String            @default("CAD")
+  paymentReceipt          String?
+  paymentPaidAt           DateTime?
+  paymentMetadata         Json?
+
+  // Vérification Bancaire (BCL) & Décision GFASC
+  cadBalance              Decimal?          @db.Decimal(14, 2)
+  localBalance            Decimal?          @db.Decimal(14, 2)
+  currency                String            @default("XAF")
+  exchangeRate            Decimal?          @db.Decimal(12, 6)
+  risk                    String            @default("LOW")
+  bclData                 Json?
+  rejectionReason         String?
+  rejectionComment        String?
+
+  // Attestation de Vérification Financière (AVF)
+  certificateRef          String?           @unique
+  certificateHash         String?
+  certificateIssuedAt     DateTime?
+  certificateExpiresAt    DateTime?
+  certificateStatus       String?
+  
+  status                  ApplicationStatus @default(SUBMITTED)
+  submittedAt             DateTime          @default(now())
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+
+  documents               CandidateDocument[]
+
+  @@map("candidate_applications")
+}
+
+model CandidateDocument {
+  id              String                @id @default(uuid())
+  candidateId     String
+  candidate       CandidateProfile      @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  applicationId   String?
+  application     CandidateApplication? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  type            CandidateDocumentType
+  fileName        String
+  fileSize        Int
+  mimeType        String
+  storageKey      String
+  fileUrl         String
+  checksumSha256  String
+  ocrData         Json?
+  isVerified      Boolean               @default(false)
+  uploadedAt      DateTime              @default(now())
+
+  @@map("candidate_documents")
+}
+
+// ==========================================
+// MESSAGERIE SMTP & NOTIFICATIONS RÉELLES
+// ==========================================
+
+model MailServerConfig {
+  id                 String    @id @default("default")
+  host               String
+  port               Int       @default(587)
+  secure             Boolean   @default(false)
+  username           String
+  password           String
+  fromName           String    @default("GFASC Inc.")
+  fromEmail          String
+  replyTo            String?
+  adminNotifyEmail   String?
+  rejectUnauthorized Boolean   @default(true)
+  isActive           Boolean   @default(true)
+  lastVerifiedAt     DateTime?
+  lastVerifyStatus   String?
+  lastVerifyError    String?
+  updatedByEmail     String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@map("mail_server_configs")
+}
+
+model EmailLog {
+  id           String   @id @default(uuid())
+  to           String
+  cc           String?
+  subject      String
+  template     String
+  htmlPreview  String?
+  textBody     String?
+  status       String
+  messageId    String?
+  errorMessage String?
+  entityType   String?
+  entityId     String?
+  sentByEmail  String?
+  createdAt    DateTime @default(now())
+
+  @@map("email_logs")
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String?
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      UserRole?
+  title     String
+  body      String
+  category  String    @default("SYSTEM")
+  channel   String    @default("IN_APP")
+  status    String    @default("SENT")
+  read      Boolean   @default(false)
+  link      String?
+  metadata  Json?
+  createdAt DateTime  @default(now())
+
+  @@map("notifications")
+}
+

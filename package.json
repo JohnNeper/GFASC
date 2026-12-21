@@ -1,0 +1,59 @@
+{
+  "name": "backend-gfass",
+  "version": "1.0.0",
+  "description": "GFASS Core Backend - Module Recouvrement de Créances et Dépistage Bancaire",
+  "main": "dist/server.js",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "start": "node dist/server.js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "test:unit": "NODE_ENV=test LOG_LEVEL=silent MAIL_DRY_RUN=true node --import tsx --test tests/unit/*.test.ts",
+    "test:integration": "NODE_ENV=test LOG_LEVEL=silent MAIL_DRY_RUN=true node --import tsx --test tests/integration/*.test.ts",
+    "test:functional": "NODE_ENV=test LOG_LEVEL=silent MAIL_DRY_RUN=true node --import tsx --test tests/functional/*.test.ts",
+    "test:security": "NODE_ENV=test LOG_LEVEL=silent MAIL_DRY_RUN=true node --import tsx --test tests/security/*.test.ts",
+    "test:performance": "NODE_ENV=test LOG_LEVEL=silent MAIL_DRY_RUN=true tsx tests/performance/load-benchmark.ts",
+    "test:e2e": "npm run test:functional && npm run test:security",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:all": "tsx tests/run-sdlc.ts",
+    "test:sdlc": "tsx tests/run-sdlc.ts"
+  },
+  "keywords": [
+    "gfass",
+    "recouvrement",
+    "depistage",
+    "banque",
+    "fintech"
+  ],
+  "author": "GFASC Canada Inc.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@prisma/client": "^6.4.1",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^1.4.5-lts.1",
+    "nodemailer": "^10.3.1",
+    "stripe": "^23.4.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.9",
+    "@types/multer": "^1.4.12",
+    "@types/node": "^22.13.9",
+    "@types/nodemailer": "^8.0.2",
+    "prisma": "^6.4.1",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3"
+  }
+}

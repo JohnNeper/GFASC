@@ -1,0 +1,52 @@
+# =============================================================================
+# GFASC Backend (Backend-GFass) — .gitignore
+# =============================================================================
+
+# Environnement & secrets (NE JAMAIS COMMITTER)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+
+# Dépendances
+node_modules/
+uploads/
+
+# Compilations & caches TypeScript / Node
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Fichiers sensibles téléversés & rapports générés (documents candidats, photos, BCL, KYB)
+uploads/*
+!uploads/.gitkeep
+reports/*
+!reports/.gitkeep
+
+# Journaux & debug
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Base de données locale / dumps
+*.sql
+*.dump
+*.sqlite
+*.db
+
+# Systèmes & éditeurs
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.sw?
+*.bak
+*.tmp
